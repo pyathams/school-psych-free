@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rekam · Transcribe & Translate</title>
+<style>
+  :root{
+    --bg: #10161a;
+    --surface: #1a2226;
+    --surface-2: #212b30;
+    --line: #2c383e;
+    --text: #f2ede2;
+    --muted: #8b979c;
+    --live: #ff5a36;
+    --live-dim: #7a2e1e;
+    --en: #4fd1c5;
+    --en-dim: #1f4844;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 20% -10%, rgba(255,90,54,0.07), transparent 60%),
+      radial-gradient(1000px 500px at 90% 0%, rgba(79,209,197,0.06), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:32px 18px 60px;
+  }
+  @font-face{ font-family:'Space Grotesk'; src: local('Space Grotesk'); }
+
+  .app{ width:100%; max-width:920px; }
+
+  header{ margin-bottom: 28px; }
+  .eyebrow{
+    font-family:'JetBrains Mono', 'Courier New', monospace;
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  h1{
+    font-family:'Space Grotesk','Inter',sans-serif;
+    font-size:clamp(28px,4vw,40px);
+    font-weight:600;
+    margin:6px 0 8px;
+    letter-spacing:-0.01em;
+  }
+  h1 span{ color: var(--en); }
+  .sub{ color:var(--muted); font-size:14.5px; max-width:60ch; line-height:1.5; }
+
+  /* ---- hero control ---- */
+  .hero{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:28px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:16px;
+    margin-bottom:22px;
+  }
+
+  .mic-btn{
+    position:relative;
+    width:84px; height:84px;
+    border-radius:50%;
+    border:none;
+    background: var(--surface-2);
+    border:1.5px solid var(--line);
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition: all .25s ease;
+  }
+  .mic-btn svg{ width:30px;height:30px; stroke:var(--text); transition: stroke .25s ease; }
+  .mic-btn:hover{ border-color: var(--live); }
+  .mic-btn.recording{
+    background: var(--live);
+    border-color: var(--live);
+    box-shadow: 0 0 0 0 rgba(255,90,54,0.5);
+    animation: pulseRing 1.6s ease-out infinite;
+  }
+  .mic-btn.recording svg{ stroke:#12161a; }
+  @keyframes pulseRing{
+    0%{ box-shadow: 0 0 0 0 rgba(255,90,54,0.45); }
+    70%{ box-shadow: 0 0 0 22px rgba(255,90,54,0); }
+    100%{ box-shadow: 0 0 0 0 rgba(255,90,54,0); }
+  }
+
+  .waveform{ display:flex; align-items:flex-end; gap:3px; height:28px; }
+  .waveform span{
+    width:3px; border-radius:2px;
+    background: var(--live-dim);
+    height:6px;
+    transition: background .3s ease;
+  }
+  .waveform.active span{ background: var(--live); animation: bar 1s ease-in-out infinite; }
+  .waveform span:nth-child(1){ animation-delay: 0s; }
+  .waveform span:nth-child(2){ animation-delay: .1s; }
+  .waveform span:nth-child(3){ animation-delay: .2s; }
+  .waveform span:nth-child(4){ animation-delay: .3s; }
+  .waveform span:nth-child(5){ animation-delay: .4s; }
+  .waveform span:nth-child(6){ animation-delay: .3s; }
+  .waveform span:nth-child(7){ animation-delay: .2s; }
+  .waveform span:nth-child(8){ animation-delay: .1s; }
+  .waveform span:nth-child(9){ animation-delay: 0s; }
+  @keyframes bar{ 0%,100%{ height:6px; } 50%{ height:26px; } }
+
+  .status{ font-size:14px; color:var(--muted); min-height:18px; }
+  .status.live{ color: var(--live); font-weight:500; }
+
+  .lang-row{ display:flex; gap:8px; align-items:center; margin-top:2px; }
+  .lang-row label{ font-size:12px; color:var(--muted); }
+  select{
+    background:var(--surface-2);
+    color:var(--text);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:6px 10px;
+    font-size:16px; /* 16px prevents auto-zoom on iOS Safari */
+    font-family:inherit;
+  }
+
+  .box-input{
+    border:none;
+    border-top:1px solid var(--line);
+    background:transparent;
+    color:var(--text);
+    padding:12px 20px;
+    font-size:16px; /* 16px prevents auto-zoom on iOS Safari */
+    font-family:inherit;
+    width:100%;
+    box-sizing:border-box;
+    border-radius:0 0 18px 18px;
+  }
+  .box-input:focus{ outline:none; background:var(--surface-2); }
+  .box-input::placeholder{ color:var(--muted); }
+
+  .compat-banner{
+    background: rgba(255,90,54,0.08);
+    border:1px solid var(--live-dim);
+    color:var(--text);
+    border-radius:12px;
+    padding:14px 16px;
+    font-size:13.5px;
+    line-height:1.6;
+    margin-bottom:18px;
+    display:none;
+  }
+  .compat-banner.show{ display:block; }
+  .compat-banner b{ color: var(--live); }
+
+  /* ---- transcript panels ---- */
+  .transcript-panels{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap:14px;
+    margin-bottom:18px;
+  }
+  .box{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:18px;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  .box-head{
+    padding: 12px 20px;
+    border-bottom:1px solid var(--line);
+  }
+  .box-head .col-label{ font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:0.14em; text-transform:uppercase; color:var(--muted); }
+  .box.id .box-head .col-label{ color:var(--text); }
+  .box.en .box-head .col-label{ color:var(--en); }
+
+  .box-body{
+    max-height: 50vh;
+    overflow-y:auto;
+    padding: 16px 20px;
+    font-size:15.5px;
+    line-height:1.75;
+  }
+  .box.en .box-body{ color: var(--en); }
+
+  .seg{ }
+  .seg.interim{ color:var(--muted); font-style:italic; }
+  .seg.pending{ color:var(--muted); font-style:italic; }
+
+  .empty-state{
+    color:var(--muted);
+    font-size:14px;
+    line-height:1.6;
+  }
+
+  @media (max-width: 640px){
+    .transcript-panels{ grid-template-columns: 1fr; }
+    .box-body{ max-height:32vh; }
+  }
+
+  /* ---- toolbar ---- */
+  .toolbar{ display:flex; gap:10px; flex-wrap:wrap; }
+  .btn{
+    background:var(--surface-2);
+    color:var(--text);
+    border:1px solid var(--line);
+    padding:9px 16px;
+    border-radius:9px;
+    font-size:13.5px;
+    cursor:pointer;
+    font-family:inherit;
+    transition: border-color .2s ease, transform .1s ease;
+  }
+  .btn:hover{ border-color: var(--en); }
+  .btn:active{ transform: scale(0.97); }
+  .btn.warn:hover{ border-color: var(--live); }
+
+  .footnote{ margin-top:18px; font-size:12px; color:var(--muted); line-height:1.6; }
+  .footnote code{ background:var(--surface-2); padding:1px 5px; border-radius:4px; }
+
+  /* ---- teaching insights panel ---- */
+  .insights{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:24px 26px 26px;
+    margin-top:22px;
+  }
+  .insights h2{
+    font-family:'Space Grotesk','Inter',sans-serif;
+    font-size:18px;
+    font-weight:600;
+    margin:0 0 6px;
+  }
+  .insights .sub{ margin-bottom:18px; }
+
+  .settings-grid{
+    display:grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap:10px;
+    margin-bottom:12px;
+  }
+  .settings-grid .field{ display:flex; flex-direction:column; gap:5px; }
+  .settings-grid label{ font-size:11.5px; color:var(--muted); }
+  .settings-grid select, .settings-grid input[type="text"], .settings-grid input[type="password"]{
+    background:var(--surface-2);
+    color:var(--text);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:8px 10px;
+    font-size:14px;
+    font-family:inherit;
+    width:100%;
+  }
+  @media (max-width:640px){ .settings-grid{ grid-template-columns:1fr; } }
+
+  .remember-row{ display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--muted); margin-bottom:16px; }
+  .remember-row input{ accent-color: var(--en); }
+
+  .insights-actions{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .btn.primary{ border-color: var(--en); color: var(--en); }
+  .btn.primary:hover{ background: var(--en-dim); }
+  .btn:disabled{ opacity:0.45; cursor:not-allowed; }
+  .insights-status{ font-size:13px; color:var(--muted); }
+
+  .urgent-banner{
+    display:none;
+    background: rgba(255,90,54,0.12);
+    border:1px solid var(--live);
+    color: var(--text);
+    border-radius:12px;
+    padding:12px 16px;
+    font-size:13.5px;
+    line-height:1.6;
+    margin-bottom:14px;
+  }
+  .urgent-banner.show{ display:block; }
+  .urgent-banner b{ color: var(--live); }
+
+  .insights-output{
+    background:var(--surface-2);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:18px 20px;
+    font-size:14.5px;
+    line-height:1.7;
+    color:var(--text);
+    white-space:pre-wrap;
+    min-height:60px;
+  }
+  .insights-output .placeholder{ color:var(--muted); font-style:italic; }
+  .insights-output strong{ color: var(--en); }
+
+  .insights-footnote{ margin-top:14px; font-size:11.5px; color:var(--muted); line-height:1.6; }
+
+  ::-webkit-scrollbar{ width:8px; }
+  ::-webkit-scrollbar-thumb{ background:var(--line); border-radius:8px; }
+
+  @media (max-width: 640px){
+    .hero{ padding:22px 18px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .mic-btn.recording{ animation:none; }
+    .waveform.active span{ animation:none; height:16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="eyebrow">Suara → Teks → <span style="color:var(--en)">English</span></div>
+    <h1>Rekam & <span>Translate</span></h1>
+    <div class="sub">Tap the mic and speak — or type instead — in Indonesian, English, or a mix of both. Your words appear as text on the left, translated to English on the right, turn by turn.</div>
+  </header>
+
+  <div class="compat-banner" id="compatBanner"></div>
+
+  <div class="hero">
+    <button class="mic-btn" id="micBtn" aria-label="Start recording">
+      <svg id="micIcon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+        <line x1="12" y1="19" x2="12" y2="23"></line>
+        <line x1="8" y1="23" x2="16" y2="23"></line>
+      </svg>
+    </button>
+    <div class="waveform" id="waveform">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="status" id="status">Tap to start recording</div>
+    <div class="lang-row">
+      <label for="langSelect">Speaking mostly in:</label>
+      <select id="langSelect">
+        <option value="id-ID" selected>Indonesian (mixed OK)</option>
+        <option value="en-US">English</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="transcript-panels">
+    <div class="box id">
+      <div class="box-head"><span class="col-label">Original</span></div>
+      <div class="box-body" id="idBody"><span class="empty-state" id="emptyState">No speech yet. Start recording, or type below and press Enter.</span></div>
+      <input type="text" class="box-input" id="typeInput" placeholder="Type here and press Enter…" autocomplete="off" enterkeyhint="send" />
+    </div>
+    <div class="box en">
+      <div class="box-head"><span class="col-label">English</span></div>
+      <div class="box-body" id="enBody"><span class="empty-state" id="emptyStateEn">Your translation will appear here, alongside it.</span></div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn" id="clearBtn">Clear conversation</button>
+    <button class="btn" id="copyBtn">Copy English text</button>
+    <button class="btn" id="downloadBtn">Download transcript (.txt)</button>
+  </div>
+
+  <div class="footnote" id="footnote">
+    Speech recognition runs in your browser (works best in Chrome or Edge) and requires microphone access. Translation auto-detects the language of each sentence and moves through a few free services if one is unreachable or rate-limited, so accuracy on slang or heavy code-switching may still vary — good enough for notes, not for anything legal or medical.
+  </div>
+
+  <div class="insights">
+    <h2>Teaching Insights <span style="color:var(--en)">(AI-assisted)</span></h2>
+    <div class="sub">When the session is done, send the transcript to an AI model to get guidance for the psychology teacher — key themes, what the student's language suggests, and concrete next steps. Nothing is sent until you tap the button below.</div>
+
+    <div class="settings-grid">
+      <div class="field">
+        <label for="providerSelect">AI provider</label>
+        <select id="providerSelect">
+          <option value="openrouter" selected>OpenRouter (free DeepSeek model)</option>
+          <option value="deepseek">DeepSeek (official API)</option>
+          <option value="local">Local model (Ollama / LM Studio)</option>
+          <option value="custom">Custom OpenAI-compatible endpoint</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="endpointInput">API endpoint</label>
+        <input type="text" id="endpointInput" />
+      </div>
+      <div class="field">
+        <label for="modelInput">Model</label>
+        <input type="text" id="modelInput" />
+      </div>
+    </div>
+    <div class="settings-grid" style="grid-template-columns:1fr;">
+      <div class="field" id="apiKeyField">
+        <label for="apiKeyInput">API key</label>
+        <input type="password" id="apiKeyInput" placeholder="Paste your API key — not needed for a local model" autocomplete="off" />
+      </div>
+    </div>
+
+    <label class="remember-row">
+      <input type="checkbox" id="rememberKey" />
+      Remember provider, model &amp; key in this browser only (localStorage) — skip if this is a shared computer
+    </label>
+
+    <div class="insights-actions">
+      <button class="btn primary" id="generateBtn">Generate teaching suggestions</button>
+      <span class="insights-status" id="insightsStatus"></span>
+    </div>
+
+    <div class="urgent-banner" id="urgentBanner"></div>
+
+    <div class="insights-output" id="insightsOutput"><span class="placeholder">Suggestions will appear here after you generate them.</span></div>
+
+    <div class="insights-actions" style="margin-top:12px; margin-bottom:0;">
+      <button class="btn" id="copyInsightsBtn">Copy suggestions</button>
+      <button class="btn" id="downloadInsightsBtn">Download suggestions (.txt)</button>
+    </div>
+
+    <div class="insights-footnote">
+      This calls whichever API you configure, directly from your browser — the transcript leaves your device only when you tap "Generate". OpenRouter currently offers DeepSeek's chat model free of charge (model IDs change occasionally — check <code>openrouter.ai/models</code> if the default stops working). For a fully offline/open-source option, run a model locally with <code>Ollama</code> and pick "Local model" above; no key required. This tool gives decision-support suggestions only — it does not diagnose students, and it is not a substitute for professional judgment. If a transcript contains any indication of risk to a student's safety, escalate through your school's normal safeguarding process regardless of what this tool says.
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const micBtn = document.getElementById('micBtn');
+  const waveform = document.getElementById('waveform');
+  const statusEl = document.getElementById('status');
+  const langSelect = document.getElementById('langSelect');
+  const typeInput = document.getElementById('typeInput');
+  const idBody = document.getElementById('idBody');
+  const enBody = document.getElementById('enBody');
+  const emptyState = document.getElementById('emptyState');
+  const emptyStateEn = document.getElementById('emptyStateEn');
+  const clearBtn = document.getElementById('clearBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const footnote = document.getElementById('footnote');
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+  let recording = false;
+  let shouldRestart = false;
+  let segCounter = 0;
+  let interimSpan = null;
+  let wakeLock = null;
+  let lastSegment = null; // { idSpan, enSpan, normalizedText, translateTimer, historyIndex } — the most recently committed line
+  const history = []; // {id, en}
+  const compatBanner = document.getElementById('compatBanner');
+
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPadOS reports as Mac
+  const isAndroid = /Android/.test(ua);
+  const isChromeAndroid = isAndroid && /Chrome/.test(ua);
+
+  function disableMic(message){
+    micBtn.disabled = true;
+    micBtn.style.opacity = 0.4;
+    micBtn.style.cursor = 'not-allowed';
+    setStatus(message);
+  }
+
+  function showBanner(html){
+    compatBanner.innerHTML = html;
+    compatBanner.classList.add('show');
+  }
+
+  if(!SpeechRecognition){
+    if(isIOS){
+      disableMic('Not supported on this device');
+      showBanner('<b>Voice recognition isn\'t available on iPhone or iPad.</b> Apple\'s browser engine (used by every browser on iOS, including Chrome) doesn\'t expose speech recognition to websites. To use this recorder on your phone, open it in <b>Chrome on an Android phone</b>, or use it on a laptop/desktop in Chrome or Edge.');
+    } else {
+      disableMic('Speech recognition not supported in this browser');
+      showBanner('<b>This browser doesn\'t support speech recognition.</b> Try opening this page in Chrome or Edge instead.');
+    }
+  } else if(isAndroid && !isChromeAndroid){
+    showBanner('For the most reliable results on Android, open this page in <b>Chrome</b> — other Android browsers may not support the microphone the same way.');
+  }
+
+  async function requestMicPermission(){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      return true; // can't pre-check, let SpeechRecognition try directly
+    }
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(t => t.stop());
+      return true;
+    }catch(err){
+      console.error('Mic permission error:', err);
+      setStatus('Microphone access denied. Check your browser/site settings and allow the mic.');
+      return false;
+    }
+  }
+
+  async function requestWakeLock(){
+    try{
+      if('wakeLock' in navigator){
+        wakeLock = await navigator.wakeLock.request('screen');
+      }
+    }catch(err){
+      // best-effort only; recording still works without it
+      wakeLock = null;
+    }
+  }
+
+  function releaseWakeLock(){
+    if(wakeLock){
+      wakeLock.release().catch(()=>{});
+      wakeLock = null;
+    }
+  }
+
+  function setStatus(text, live){
+    statusEl.textContent = text;
+    statusEl.classList.toggle('live', !!live);
+  }
+
+  function ensureEmptyHidden(){
+    if(emptyState && emptyState.parentNode){ emptyState.remove(); }
+    if(emptyStateEn && emptyStateEn.parentNode){ emptyStateEn.remove(); }
+  }
+
+  function normalize(text){
+    return (text || '').trim().toLowerCase().replace(/[.,!?]+$/, '');
+  }
+
+  // Handles a "final" result from the speech engine. Some browsers (notably
+  // Chrome on Android) don't emit one clean final per sentence — instead
+  // they re-finalize the same sentence over and over as it grows word by
+  // word ("let" → "let me" → "let me down" …), each one flagged isFinal.
+  // So: if the new text is just the previous line plus more words tacked
+  // on, update that line in place rather than starting a new one. Only
+  // start a new line when the text is unrelated to the last one.
+  function commitFinal(originalText){
+    const normalized = normalize(originalText);
+    if(!normalized) return;
+
+    if(lastSegment && normalized === lastSegment.normalizedText){
+      return; // exact repeat, e.g. replayed after a session restart
+    }
+
+    if(lastSegment && normalized.startsWith(lastSegment.normalizedText)){
+      lastSegment.idSpan.textContent = originalText + ' ';
+      lastSegment.normalizedText = normalized;
+      idBody.scrollTop = idBody.scrollHeight;
+      scheduleTranslate(lastSegment, originalText);
+      return;
+    }
+
+    if(lastSegment && lastSegment.normalizedText.startsWith(normalized)){
+      return; // shorter than what we already have — a stale partial repeat
+    }
+
+    ensureEmptyHidden();
+    segCounter += 1;
+
+    const idSpan = document.createElement('span');
+    idSpan.className = 'seg';
+    idSpan.textContent = originalText + ' ';
+    idBody.appendChild(idSpan);
+    idBody.scrollTop = idBody.scrollHeight;
+
+    const enSpan = document.createElement('span');
+    enSpan.className = 'seg pending';
+    enSpan.textContent = '… ';
+    enBody.appendChild(enSpan);
+    enBody.scrollTop = enBody.scrollHeight;
+
+    lastSegment = { idSpan, enSpan, normalizedText: normalized, translateTimer: null, historyIndex: undefined };
+    scheduleTranslate(lastSegment, originalText);
+  }
+
+  // Debounces translation so a fast-growing line doesn't fire a translation
+  // request on every single word — only once things settle for a moment.
+  function scheduleTranslate(segment, text){
+    if(segment.translateTimer){ clearTimeout(segment.translateTimer); }
+    segment.enSpan.classList.add('pending');
+    segment.enSpan.textContent = '… ';
+    segment.translateTimer = setTimeout(() => {
+      translateText(text).then(translated=>{
+        segment.enSpan.textContent = (translated || '(translation unavailable)') + ' ';
+        segment.enSpan.classList.remove('pending');
+        enBody.scrollTop = enBody.scrollHeight;
+
+        const entry = { id: text, en: translated || '' };
+        if(segment.historyIndex === undefined){
+          segment.historyIndex = history.length;
+          history.push(entry);
+        } else {
+          history[segment.historyIndex] = entry;
+        }
+      }).catch(err=>{
+        console.error('Translation request failed:', err);
+        segment.enSpan.textContent = '(translation unavailable) ';
+        segment.enSpan.classList.remove('pending');
+      });
+    }, 500);
+  }
+
+  function upsertInterim(text){
+    ensureEmptyHidden();
+    if(!interimSpan){
+      interimSpan = document.createElement('span');
+      interimSpan.className = 'seg interim';
+      idBody.appendChild(interimSpan);
+    }
+    interimSpan.textContent = text + ' ';
+    idBody.scrollTop = idBody.scrollHeight;
+  }
+
+  function clearInterim(){
+    if(interimSpan){ interimSpan.remove(); interimSpan = null; }
+  }
+
+  // Turns HTML entities the translate APIs sometimes leave in the output
+  // (e.g. &#39;) into their actual characters.
+  function decodeHtmlEntities(str){
+    const txt = document.createElement('textarea');
+    txt.innerHTML = str;
+    return txt.value;
+  }
+
+  async function translateText(text){
+    if(!text || !text.trim()) return '';
+    const trimmed = text.trim();
+
+    // Primary: Google Translate's public web endpoint, with the source
+    // language set to auto-detect per request. This matters a lot for
+    // Indonesian/English code-switching — a fixed id->en pair forces every
+    // word through the Indonesian model, which mangles English portions of
+    // a mixed sentence. Auto-detect picks the right model for pure-English
+    // or pure-Indonesian speech, and gives noticeably better results than
+    // a fixed pair on mixed sentences too.
+    try{
+      const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=' + encodeURIComponent(trimmed);
+      const res = await fetch(url);
+      if(res.ok){
+        const data = await res.json();
+        if(Array.isArray(data) && Array.isArray(data[0])){
+          const translated = data[0].map(chunk => chunk[0] || '').join('').trim();
+          if(translated) return decodeHtmlEntities(translated);
+        }
+      }
+    }catch(err){
+      console.error('Primary translation failed, falling back:', err);
+    }
+
+    // Middle fallback: community-run LibreTranslate mirrors. These are free
+    // and keyless (no published quota, unlike MyMemory below), run by
+    // volunteers — so try one, then the other, before giving up on this tier.
+    const libreMirrors = ['https://translate.cutie.dating', 'https://translate.fedilab.app'];
+    for(const base of libreMirrors){
+      try{
+        const res = await fetch(base + '/translate', {
+          method: 'POST',
+          body: JSON.stringify({ q: trimmed, source: 'auto', target: 'en', format: 'text' }),
+          headers: { 'Content-Type': 'application/json' }
+        });
+        if(res.ok){
+          const data = await res.json();
+          if(data && data.translatedText && data.translatedText.trim()){
+            return decodeHtmlEntities(data.translatedText.trim());
+          }
+        }
+      }catch(err){
+        console.error('LibreTranslate mirror (' + base + ') failed, trying next:', err);
+      }
+    }
+
+    // Last resort: MyMemory, capped at 5,000 characters/day per IP — but
+    // by this point the two free-form services above have already failed.
+    try{
+      const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(trimmed) + '&langpair=id|en';
+      const res = await fetch(url);
+      const data = await res.json();
+      if(data && data.responseData && data.responseData.translatedText){
+        return decodeHtmlEntities(data.responseData.translatedText);
+      }
+    }catch(err){
+      console.error('Fallback translation failed:', err);
+    }
+    return '';
+  }
+
+  function buildRecognition(){
+    const rec = new SpeechRecognition();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = langSelect.value;
+
+    rec.onresult = (event) => {
+      let interim = '';
+      for(let i = event.resultIndex; i < event.results.length; i++){
+        const result = event.results[i];
+        if(result.isFinal){
+          const finalText = result[0].transcript.trim();
+          if(finalText){
+            clearInterim();
+            commitFinal(finalText);
+          }
+        } else {
+          interim += result[0].transcript;
+        }
+      }
+      if(interim.trim()){ upsertInterim(interim.trim()); }
+    };
+
+    rec.onerror = (event) => {
+      console.error('Speech recognition error:', event.error);
+      if(event.error === 'not-allowed' || event.error === 'service-not-allowed'){
+        setStatus('Microphone access was blocked. Allow mic access and try again.');
+        shouldRestart = false;
+        stopRecording();
+      } else if(event.error === 'no-speech'){
+        // benign, keep going
+      } else {
+        setStatus('Recognition hiccup (' + event.error + ') — retrying…');
+      }
+    };
+
+    rec.onend = () => {
+      clearInterim();
+      if(shouldRestart){
+        // Build a brand-new instance rather than restarting this one —
+        // reusing the same object is what causes some browsers to replay
+        // the last final result as if it were new.
+        recognition = buildRecognition();
+        try{ recognition.start(); }catch(e){ /* already starting */ }
+      } else {
+        recording = false;
+        micBtn.classList.remove('recording');
+        waveform.classList.remove('active');
+        setStatus('Tap to start recording');
+      }
+    };
+
+    return rec;
+  }
+
+  async function startRecording(){
+    setStatus('Requesting microphone access…');
+    const granted = await requestMicPermission();
+    if(!granted){ return; }
+
+    recognition = buildRecognition();
+    shouldRestart = true;
+    try{
+      recognition.start();
+      recording = true;
+      micBtn.classList.add('recording');
+      waveform.classList.add('active');
+      setStatus('Listening…', true);
+      requestWakeLock();
+    }catch(e){
+      console.error(e);
+    }
+  }
+
+  function stopRecording(){
+    shouldRestart = false;
+    if(recognition){
+      try{ recognition.stop(); }catch(e){}
+    }
+    recording = false;
+    micBtn.classList.remove('recording');
+    waveform.classList.remove('active');
+    setStatus('Tap to start recording');
+    releaseWakeLock();
+  }
+
+  micBtn.addEventListener('click', () => {
+    if(recording){
+      stopRecording();
+    } else {
+      lastSegment = null; // don't merge into a line from a previous session
+      startRecording();
+    }
+  });
+
+  typeInput.addEventListener('keydown', (e) => {
+    if(e.key !== 'Enter') return;
+    e.preventDefault();
+    const text = typeInput.value.trim();
+    if(!text) return;
+    clearInterim();
+    lastSegment = null; // typed lines never merge into whatever was last spoken/typed
+    commitFinal(text);
+    typeInput.value = '';
+  });
+
+  // Phones re-lock the screen on their own schedule; re-acquire the wake lock
+  // when the tab becomes visible again mid-recording.
+  document.addEventListener('visibilitychange', () => {
+    if(recording && document.visibilityState === 'visible' && !wakeLock){
+      requestWakeLock();
+    }
+  });
+
+  langSelect.addEventListener('change', () => {
+    if(recording){ stopRecording(); startRecording(); }
+  });
+
+  clearBtn.addEventListener('click', () => {
+    history.length = 0;
+    segCounter = 0;
+    if(lastSegment && lastSegment.translateTimer){ clearTimeout(lastSegment.translateTimer); }
+    lastSegment = null;
+    clearInterim();
+    idBody.innerHTML = '';
+    enBody.innerHTML = '';
+    idBody.appendChild(emptyState);
+    enBody.appendChild(emptyStateEn);
+  });
+
+  copyBtn.addEventListener('click', () => {
+    const text = history.map(h => h.en).filter(Boolean).join('\n');
+    if(!text){ return; }
+    navigator.clipboard.writeText(text).then(() => {
+      const original = copyBtn.textContent;
+      copyBtn.textContent = 'Copied ✓';
+      setTimeout(() => { copyBtn.textContent = original; }, 1600);
+    });
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    if(history.length === 0){ return; }
+    let out = '';
+    history.forEach((h, i) => {
+      out += `[${String(i+1).padStart(3,'0')}]\n`;
+      out += `ID: ${h.id}\n`;
+      out += `EN: ${h.en}\n\n`;
+    });
+    const blob = new Blob([out], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'conversation-transcript.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  // ============ Teaching Insights (AI-assisted) ============
+  const providerSelect = document.getElementById('providerSelect');
+  const endpointInput = document.getElementById('endpointInput');
+  const modelInput = document.getElementById('modelInput');
+  const apiKeyInput = document.getElementById('apiKeyInput');
+  const apiKeyField = document.getElementById('apiKeyField');
+  const rememberKey = document.getElementById('rememberKey');
+  const generateBtn = document.getElementById('generateBtn');
+  const insightsStatus = document.getElementById('insightsStatus');
+  const insightsOutput = document.getElementById('insightsOutput');
+  const urgentBanner = document.getElementById('urgentBanner');
+  const copyInsightsBtn = document.getElementById('copyInsightsBtn');
+  const downloadInsightsBtn = document.getElementById('downloadInsightsBtn');
+
+  const STORAGE_KEY = 'rekam-insights-settings-v1';
+
+  // Presets per provider. These are OpenAI-compatible chat/completions
+  // endpoints, so one request shape works for all of them.
+  const PROVIDER_PRESETS = {
+    openrouter: {
+      endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+      model: 'deepseek/deepseek-chat-v3.1:free',
+      needsKey: true
+    },
+    deepseek: {
+      endpoint: 'https://api.deepseek.com/chat/completions',
+      model: 'deepseek-chat',
+      needsKey: true
+    },
+    local: {
+      endpoint: 'http://localhost:11434/v1/chat/completions',
+      model: 'llama3.1',
+      needsKey: false
+    },
+    custom: {
+      endpoint: '',
+      model: '',
+      needsKey: true
+    }
+  };
+
+  function applyPreset(providerKey, { keepUserEdits } = {}){
+    const preset = PROVIDER_PRESETS[providerKey];
+    if(!preset) return;
+    if(!keepUserEdits || !endpointInput.value){ endpointInput.value = preset.endpoint; }
+    if(!keepUserEdits || !modelInput.value){ modelInput.value = preset.model; }
+    apiKeyField.style.display = preset.needsKey ? '' : 'none';
+  }
+
+  function loadSavedSettings(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return false;
+      const saved = JSON.parse(raw);
+      if(saved.provider){ providerSelect.value = saved.provider; }
+      applyPreset(providerSelect.value);
+      if(saved.endpoint){ endpointInput.value = saved.endpoint; }
+      if(saved.model){ modelInput.value = saved.model; }
+      if(saved.apiKey){ apiKeyInput.value = saved.apiKey; }
+      rememberKey.checked = true;
+      return true;
+    }catch(e){
+      return false;
+    }
+  }
+
+  function saveSettingsIfRequested(){
+    if(!rememberKey.checked){
+      localStorage.removeItem(STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      provider: providerSelect.value,
+      endpoint: endpointInput.value,
+      model: modelInput.value,
+      apiKey: apiKeyInput.value
+    }));
+  }
+
+  if(!loadSavedSettings()){
+    applyPreset(providerSelect.value);
+  }
+
+  providerSelect.addEventListener('change', () => {
+    endpointInput.value = '';
+    modelInput.value = '';
+    applyPreset(providerSelect.value);
+  });
+
+  const SYSTEM_PROMPT = `You are an experienced educational psychologist supporting a school psychology teacher/counselor. You will be given a transcript of a spoken session (already translated into English), which may mix a teacher/counselor and one or more students.
+
+Analyze the transcript and respond with these sections, using plain text with short headers (no markdown symbols):
+
+1. Session summary — 2-4 sentences on what was actually discussed.
+2. What the student's language suggests — tone, possible emotional or behavioral indicators you noticed, described cautiously (these are observations, not a diagnosis).
+3. Suggested next steps for the teacher — concrete, practical guidance on how to follow up with this student.
+4. Discussion questions or activities for the next session.
+5. Escalation check — state clearly whether anything in the transcript suggests risk to the student's safety or wellbeing that should be escalated per normal school safeguarding procedure. If yes, start your entire response with the single line "URGENT: " followed by a one-sentence reason, before section 1.
+
+Be specific to what is actually in the transcript rather than generic. Do not invent details that aren't there. Keep the whole response under 350 words.`;
+
+  function buildTranscriptText(){
+    if(history.length === 0) return '';
+    return history.map((h, i) => `[${i + 1}] Student/speaker (original): ${h.id}\n    Translated: ${h.en}`).join('\n\n');
+  }
+
+  function renderOutput(text){
+    // Light formatting only: bold the numbered section headers, keep line breaks as-is.
+    const escaped = text
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const withHeaders = escaped.replace(/^(\d\.\s[^\n]+)/gm, '<strong>$1</strong>');
+    insightsOutput.innerHTML = withHeaders;
+  }
+
+  async function callChatCompletions({ endpoint, model, apiKey, messages }){
+    const headers = { 'Content-Type': 'application/json' };
+    if(apiKey){ headers['Authorization'] = 'Bearer ' + apiKey; }
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ model, messages, temperature: 0.4 })
+    });
+    if(!res.ok){
+      const errText = await res.text().catch(() => '');
+      throw new Error(`Request failed (${res.status}): ${errText.slice(0, 300)}`);
+    }
+    const data = await res.json();
+    const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if(!content){ throw new Error('No content in response — unexpected API shape.'); }
+    return content.trim();
+  }
+
+  generateBtn.addEventListener('click', async () => {
+    const transcript = buildTranscriptText();
+    if(!transcript){
+      insightsStatus.textContent = 'Nothing to analyze yet — record or type a conversation first.';
+      return;
+    }
+    const endpoint = endpointInput.value.trim();
+    const model = modelInput.value.trim();
+    const apiKey = apiKeyInput.value.trim();
+    const preset = PROVIDER_PRESETS[providerSelect.value];
+    if(!endpoint || !model){
+      insightsStatus.textContent = 'Fill in an API endpoint and model first.';
+      return;
+    }
+    if(preset && preset.needsKey && !apiKey){
+      insightsStatus.textContent = 'This provider needs an API key.';
+      return;
+    }
+
+    saveSettingsIfRequested();
+
+    generateBtn.disabled = true;
+    urgentBanner.classList.remove('show');
+    insightsStatus.textContent = 'Contacting the model…';
+    insightsOutput.innerHTML = '<span class="placeholder">Generating suggestions…</span>';
+
+    try{
+      const reply = await callChatCompletions({
+        endpoint, model, apiKey,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: 'Transcript:\n\n' + transcript }
+        ]
+      });
+
+      let toShow = reply;
+      if(/^URGENT:/i.test(reply.trim())){
+        const firstLineBreak = reply.indexOf('\n');
+        const urgentLine = firstLineBreak === -1 ? reply : reply.slice(0, firstLineBreak);
+        urgentBanner.innerHTML = '<b>' + urgentLine.replace(/^URGENT:\s*/i, 'URGENT — ') + '</b> Follow your school\'s safeguarding procedure regardless of anything else this tool suggests.';
+        urgentBanner.classList.add('show');
+        toShow = firstLineBreak === -1 ? '' : reply.slice(firstLineBreak).trim();
+      }
+
+      renderOutput(toShow || reply);
+      insightsStatus.textContent = 'Done.';
+    }catch(err){
+      console.error('Insights request failed:', err);
+      insightsOutput.innerHTML = '<span class="placeholder">Request failed.</span>';
+      insightsStatus.textContent = err.message + ' — if this is a CORS error in the console, that provider is blocking direct browser calls; try OpenRouter or a local model instead.';
+    }finally{
+      generateBtn.disabled = false;
+    }
+  });
+
+  copyInsightsBtn.addEventListener('click', () => {
+    const text = insightsOutput.textContent.trim();
+    if(!text || insightsOutput.querySelector('.placeholder')) return;
+    navigator.clipboard.writeText(text).then(() => {
+      const original = copyInsightsBtn.textContent;
+      copyInsightsBtn.textContent = 'Copied ✓';
+      setTimeout(() => { copyInsightsBtn.textContent = original; }, 1600);
+    });
+  });
+
+  downloadInsightsBtn.addEventListener('click', () => {
+    const text = insightsOutput.textContent.trim();
+    if(!text || insightsOutput.querySelector('.placeholder')) return;
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'teaching-suggestions.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+})();
+</script>
+
+</body>
+</html>
